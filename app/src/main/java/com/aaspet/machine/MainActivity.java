@@ -34,23 +34,26 @@ public class MainActivity extends AppCompatActivity implements SerialInputOutput
     private UsbSerialPort serialPort;
     private SerialInputOutputManager usbIoManager;
     private final StringBuilder lineBuffer = new StringBuilder();
+    private boolean receiverRegistered = false;
 
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            String action = intent.getAction();
-            if (ACTION_USB_PERMISSION.equals(action)) {
-                synchronized (this) {
-                    if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
-                        connectToEsp32();
+            try {
+                String action = intent.getAction();
+                if (ACTION_USB_PERMISSION.equals(action)) {
+                    synchronized (this) {
+                        if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
+                            connectToEsp32();
+                        }
                     }
+                } else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) {
+                    connectToEsp32();
+                } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
+                    disconnectEsp32();
+                    notifyWebConnection(false);
                 }
-            } else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) {
-                connectToEsp32();
-            } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
-                disconnectEsp32();
-                notifyWebConnection(false);
-            }
+            } catch (Exception ignored) {}
         }
     };
 
@@ -75,15 +78,18 @@ public class MainActivity extends AppCompatActivity implements SerialInputOutput
         webView.loadUrl("file:///android_asset/index.html");
 
         usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(ACTION_USB_PERMISSION);
-        filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
-        filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            registerReceiver(usbReceiver, filter);
-        }
+        try {
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(ACTION_USB_PERMISSION);
+            filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+            filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(usbReceiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(usbReceiver, filter);
+            }
+            receiverRegistered = true;
+        } catch (Exception ignored) {}
     }
 
     public class AndroidBridge {
@@ -108,29 +114,32 @@ public class MainActivity extends AppCompatActivity implements SerialInputOutput
     }
 
     private void connectToEsp32() {
-        List<UsbSerialDriver> availableDrivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager);
-        if (availableDrivers.isEmpty()) {
-            notifyWebConnection(false);
-            return;
-        }
-
-        UsbSerialDriver driver = availableDrivers.get(0);
-        UsbDevice device = driver.getDevice();
-
-        if (!usbManager.hasPermission(device)) {
-            int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0;
-            PendingIntent pi = PendingIntent.getBroadcast(this, 0, new Intent(ACTION_USB_PERMISSION), flags);
-            usbManager.requestPermission(device, pi);
-            return;
-        }
-
-        UsbDeviceConnection connection = usbManager.openDevice(device);
-        if (connection == null) {
-            notifyWebConnection(false);
-            return;
-        }
-
         try {
+            if (usbManager == null) return;
+            List<UsbSerialDriver> availableDrivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager);
+            if (availableDrivers.isEmpty()) {
+                notifyWebConnection(false);
+                return;
+            }
+
+            UsbSerialDriver driver = availableDrivers.get(0);
+            UsbDevice device = driver.getDevice();
+
+            if (!usbManager.hasPermission(device)) {
+                Intent permIntent = new Intent(ACTION_USB_PERMISSION);
+                permIntent.setPackage(getPackageName());
+                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0;
+                PendingIntent pi = PendingIntent.getBroadcast(this, 0, permIntent, flags);
+                usbManager.requestPermission(device, pi);
+                return;
+            }
+
+            UsbDeviceConnection connection = usbManager.openDevice(device);
+            if (connection == null) {
+                notifyWebConnection(false);
+                return;
+            }
+
             disconnectEsp32();
             serialPort = driver.getPorts().get(0);
             serialPort.open(connection);
@@ -150,7 +159,7 @@ public class MainActivity extends AppCompatActivity implements SerialInputOutput
 
     private void disconnectEsp32() {
         if (usbIoManager != null) {
-            usbIoManager.stop();
+            try { usbIoManager.stop(); } catch (Exception ignored) {}
             usbIoManager = null;
         }
         if (serialPort != null) {
@@ -160,6 +169,7 @@ public class MainActivity extends AppCompatActivity implements SerialInputOutput
     }
 
     private void notifyWebConnection(boolean connected) {
+        if (webView == null) return;
         runOnUiThread(() -> webView.evaluateJavascript("if(window.onUsbState)onUsbState(" + connected + ");", null));
     }
 
@@ -188,7 +198,9 @@ public class MainActivity extends AppCompatActivity implements SerialInputOutput
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        unregisterReceiver(usbReceiver);
+        if (receiverRegistered) {
+            try { unregisterReceiver(usbReceiver); } catch (Exception ignored) {}
+        }
         disconnectEsp32();
     }
 }
