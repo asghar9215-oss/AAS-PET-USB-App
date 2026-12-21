@@ -5,7 +5,9 @@
 
     <application
         android:allowBackup="true"
-        android:label="AAS PET Machine"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="AAS PET BOTTLE"
         android:theme="@style/Theme.AppCompat.Light.NoActionBar">
 
         <activity
