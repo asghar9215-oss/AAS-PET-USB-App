@@ -16,6 +16,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Download App Icon
+        run: |
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+          curl -L "https://i.ibb.co/0RNnDYdB/85c170a0-43a4-4e18-ba88-c6c39cdf8e3c-1-all-13501.jpg" -o app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
+
       - name: Generate Gradle Wrapper & Build APK
         run: |
           gradle wrapper --gradle-version 8.11.1
