@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AAS PET MULTI-MACHINE</title>
+<style>
+html,body,div,input,button{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{font-family:sans-serif;background:linear-gradient(135deg,#e0f2f1 0%,#e3f2fd 100%);color:#1a1a1a;margin:0;padding:10px;text-align:center;}
+.container{max-width:600px;margin:auto;background:#fff;padding:15px;border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,0.1);border:1px solid #d0e0e3;}
+.usb-bar{display:flex;justify-content:space-between;align-items:center;background:#e0f2fe;border:2px solid #0284c7;border-radius:12px;padding:8px 12px;margin-bottom:10px;gap:8px;}
+.usb-status{font-size:13px;font-weight:bold;color:#0369a1;text-align:right;}
+.btn-reconn{padding:8px 12px;background:#0284c7;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:bold;}
+.machine-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;}
+.m-tab{padding:8px 14px;border-radius:20px;border:1.5px solid #00897b;background:#f1f8e9;color:#00695c;font-weight:bold;font-size:13px;white-space:nowrap;}
+.m-tab.active{background:#00695c;color:#fff;}
+.m-tab.add-btn{background:#263238;color:#fff;border-color:#263238;}
+h2{color:#00695c;margin:4px 0 10px;font-size:24px;}
+.btn-estop{width:100%;padding:14px;margin-bottom:12px;background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;border:2px solid #7f1d1d;border-radius:12px;font-size:16px;font-weight:900;}
+.mode-switch{display:flex;gap:10px;margin-bottom:12px;}
+.mode-btn{flex:1;padding:12px;font-size:15px;font-weight:bold;border:2px solid #cfd8dc;border-radius:12px;background:#f8f9fa;color:#546e7a;}
+.mode-btn.active-auto{background:linear-gradient(135deg,#00b050,#008f4c);color:#fff;border-color:#00793e;}
+.mode-btn.active-manual{background:linear-gradient(135deg,#fb8c00,#ef6c00);color:#fff;border-color:#e65100;}
+.status-bar{background:#e8f5e9;padding:10px;border-radius:10px;margin-bottom:12px;font-weight:bold;color:#2e7d32;font-size:14px;border:1px solid #a5d6a7;}
+.status-emergency{background:#ffebee !important;color:#c62828 !important;border-color:#ef9a9a !important;}
+.counters{display:flex;justify-content:space-around;background:linear-gradient(135deg,#e3f2fd,#bbdefb);padding:12px;border-radius:12px;margin-bottom:14px;border:1px solid #90caf9;}
+.counter-box h3{margin:0;font-size:13px;color:#0d47a1;}
+.counter-box p{margin:3px 0 0;font-size:28px;font-weight:bold;color:#01579b;}
+.relay-row{display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:10px 12px;margin-bottom:4px;border-radius:12px;border:1px solid #cfd8dc;border-right:6px solid #00897b;}
+.relay-info{display:flex;flex-direction:column;align-items:flex-start;flex:1;text-align:right;}
+.relay-name{font-size:14px;font-weight:bold;color:#1c2833;}
+.mode-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;margin-top:3px;font-weight:bold;}
+.badge-0{background:#e3f2fd;color:#1565c0;}
+.badge-1{background:#fff3e0;color:#e65100;}
+.badge-2{background:#ffebee;color:#c62828;}
+.time-box{display:flex;align-items:center;gap:4px;font-weight:bold;font-size:13px;}
+input[type='number']{width:76px;padding:6px;font-size:14px;border-radius:8px;border:1px solid #b0bec5;text-align:center;font-weight:bold;}
+input[type='number']:disabled{background:#eceff1;color:#455a64;}
+.delay-row{display:flex;justify-content:space-between;align-items:center;background:#fffde7;padding:3px 12px;margin:0 18px 6px 18px;border-radius:8px;border:1px dashed #fbc02d;border-right:4px solid #f9a825;}
+.delay-row .relay-name{font-size:11.5px;color:#6d4c41;font-weight:bold;}
+.delay-row input[type='number']{width:62px;padding:2px 4px;font-size:12px;}
+.active{background:linear-gradient(135deg,#00c853,#00a844) !important;color:#fff !important;}
+.active .relay-name,.active .time-box{color:#fff !important;}
+.manual-toggle{padding:8px 14px;font-size:13px;font-weight:bold;border:none;border-radius:8px;margin-right:8px;min-width:62px;}
+.m-off{background:#cfd8dc;color:#37474f;}
+.m-on{background:#1b5e20;color:#fff;}
+.btn{padding:12px;font-size:15px;border:none;border-radius:10px;font-weight:bold;margin:8px 0 4px;width:100%;}
+.btn-unlock{background:#455a64;color:#fff;}
+.btn-apply{background:#1976d2;color:#fff;}
+.btn-save{background:#00a859;color:#fff;}
+.btn-admin{background:#263238;color:#fff;margin-top:14px;}
+.admin-box{display:none;background:#f1f3f5;padding:12px;border-radius:12px;margin-top:10px;border:1px solid #cfd8dc;text-align:right;}
+.admin-row{display:flex;gap:6px;margin-bottom:8px;align-items:center;}
+.btn-sm{padding:9px 10px;font-size:12px;border:none;border-radius:8px;font-weight:bold;color:#fff;flex:1;}
+.preset-section{margin-top:16px;text-align:right;border-top:1px solid #e0e0e0;padding-top:12px;}
+.preset-item{display:flex;justify-content:space-between;align-items:center;background:#f1f8e9;padding:9px;border-radius:8px;margin-bottom:7px;border:1px solid #c5e1a5;}
+.preset-title{font-weight:bold;color:#2e7d32;flex-grow:1;font-size:12px;}
+.del-btn{background:#e53935;color:#fff;border:none;padding:5px 10px;border-radius:6px;}
+input[type='text']{width:65%;padding:10px;border-radius:8px;border:1px solid #bbb;}
+.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.55);z-index:999;justify-content:center;align-items:center;}
+.modal-card{background:#fff;width:88%;max-width:380px;padding:18px;border-radius:16px;text-align:center;}
+.opt-btn{display:block;width:100%;padding:12px;margin:8px 0;border-radius:10px;border:2px solid #cfd8dc;font-size:14px;font-weight:bold;background:#f8f9fa;text-align:right;}
+.opt-btn.selected{border-color:#00a859;background:#e8f5e9;color:#00695c;}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="usb-bar">
+    <span class="usb-status" id="usbStatus">🔌 USB کیبل چیک ہو رہی ہے...</span>
+    <button class="btn-reconn" onclick="reconnectUSB()">🔄 ری کنیکٹ</button>
+  </div>
+
+  <!-- ملٹی مشین ٹیبز -->
+  <div class="machine-tabs" id="machineTabs"></div>
+
+  <h2 id="machineHeading">AAS PET 1</h2>
+  <button class="btn-estop" onclick="sendCmd({cmd:'ESTOP'})">🛑 ایمرجنسی اسٹاپ (فوری تمام ریلے بند)</button>
+
+  <div class="mode-switch">
+    <button id="btnAuto" class="mode-btn active-auto" onclick="sendCmd({cmd:'SET_MODE',manual:0})">آٹو موڈ (Auto)</button>
+    <button id="btnManual" class="mode-btn" onclick="sendCmd({cmd:'SET_MODE',manual:1})">مینول موڈ (Manual)</button>
+  </div>
+
+  <div class="status-bar" id="machineStatus">اسٹیٹس: کیبل کنیکٹ ہونے کا انتظار...</div>
+
+  <div class="counters">
+    <div class="counter-box"><h3>کل سرکل (Cycles)</h3><p id="cycles">0</p></div>
+    <div class="counter-box"><h3>کل بوتل (Bottles)</h3><p id="bottles">0</p></div>
+  </div>
+
+  <div id="relaysContainer"></div>
+
+  <button id="btnUnlockTimes" class="btn btn-unlock" onclick="unlockSettings()">🔒 ٹائم تبدیل کرنے کے لیے پاسورڈ لگائیں</button>
+  <button id="btnApplyTimes" class="btn btn-apply" onclick="applyTimes()" style="display:none;">✅ نیا ٹائم سیو کریں (Apply)</button>
+
+  <div class="preset-section">
+    <h3 style="margin-top:0;font-size:16px;">اس مشین کی سیٹنگ لسٹ میں محفوظ کریں</h3>
+    <div style="display:flex;gap:5px;">
+      <input type="text" id="presetName" placeholder="بوتل کا نام (مثلاً: 500ml)">
+      <button class="btn btn-save" style="width:35%;margin:0;" onclick="savePreset()">سیف سیٹنگ</button>
+    </div>
+    <div id="presetList" style="margin-top:10px;"></div>
+  </div>
+
+  <button class="btn btn-admin" onclick="openAdminPanel()">⚙️ ایڈمن پینل (مشین نمبر / پاسورڈ / کاؤنٹر)</button>
+  <div id="adminBox" class="admin-box">
+    <div style="font-weight:bold;margin-bottom:6px;color:#00695c;">📌 اس بورڈ کا مشین نمبر تبدیل کریں:</div>
+    <div class="admin-row">
+      <input type="number" id="newMachineNum" min="1" max="999" placeholder="مثلاً 2" style="width:45%;">
+      <button class="btn-sm" style="background:#00897b;" onclick="changeBoardMachineNum()">مشین نمبر سیو کریں</button>
+    </div>
+    <div style="font-weight:bold;margin:8px 0 6px;color:#00695c;">🔑 ایڈمن پاسورڈ تبدیل کریں:</div>
+    <div class="admin-row">
+      <input type="text" id="newAdminPass" placeholder="نیا پاسورڈ" style="width:45%;">
+      <button class="btn-sm" style="background:#1976d2;" onclick="changeBoardPass()">پاسورڈ بدلیں</button>
+    </div>
+    <div class="admin-row" style="margin-top:10px;">
+      <button class="btn-sm" style="background:#d32f2f;" onclick="resetCounters()">🔄 کاؤنٹر زیرو</button>
+      <button class="btn-sm" style="background:#455a64;" onclick="syncSavedToBoard()">📤 محفوظ سیٹنگ بورڈ پر بھیجیں</button>
+    </div>
+    <div id="allMachinesSummary" style="margin-top:10px;font-size:12px;background:#fff;padding:8px;border-radius:8px;border:1px solid #ccc;"></div>
+  </div>
+</div>
+
+<div id="relayModal" class="modal-overlay" onclick="closeRelayModal()">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <h3 id="modalTitle" style="color:#00695c;">ریلے سیٹنگ</h3>
+    <button class="opt-btn" id="opt0" onclick="selectRelayMode(0)">🔄 ON / OFF (مقررہ ٹائم چل کر بند ہو)</button>
+    <button class="opt-btn" id="opt1" onclick="selectRelayMode(1)">🔒 مسلسل ON (آن ہو کر آخر تک آن رہے)</button>
+    <button class="opt-btn" id="opt2" onclick="selectRelayMode(2)">🚫 مستقل OFF (اس سائیکل میں بند رہے)</button>
+    <button class="btn btn-unlock" onclick="closeRelayModal()">بند کریں</button>
+  </div>
+</div>
+
+<script>
+const stepNames = [
+  "1. ڈائی بند موٹر","⏳ وقفہ (پمپ نیچے سے پہلے)",
+  "2. پمپ نیچے","⏳ وقفہ (راڈ نیچے سے پہلے)",
+  "3. راڈ نیچے","⏳ وقفہ (ہائی پریشر سے پہلے)",
+  "4. ہائی پریشر","⏳ وقفہ (پریشر ریلیز سے پہلے)",
+  "5. پریشر ریلیز","⏳ وقفہ (ڈائی کھولنے سے پہلے)",
+  "6. ڈائی کھولے"
+];
+const relayMap = [0,-1,1,-1,2,-1,3,-1,4,-1,5];
+const relayRowMap = [0,2,4,6,8,10];
+const badgeTexts = ['🔄 ON/OFF (ٹائم کے بعد بند)','🔒 مسلسل ON (آخر تک آن)','🚫 مستقل OFF (مستقل بند)'];
+
+let currentMachineNum = 1;
+let isUsbConnected = false;
+let machineDB = JSON.parse(localStorage.getItem('aas_pet_machines_db') || '{}');
+if (!machineDB[1]) {
+  machineDB[1] = { times:[1000,300,500,300,500,400,1000,200,1000,200,1000], modes:[0,1,1,0,0,0], cycles:0, bottles:0, presets:[] };
+}
+
+let selectedRelayId = 0, isManual = false, adminPass = "1234", adminUnlocked = false;
+
+function saveDB() {
+  localStorage.setItem('aas_pet_machines_db', JSON.stringify(machineDB));
+  renderAllMachinesSummary();
+}
+
+function ensureMachine(num) {
+  if (!machineDB[num]) {
+    machineDB[num] = { times:[1000,300,500,300,500,400,1000,200,1000,200,1000], modes:[0,1,1,0,0,0], cycles:0, bottles:0, presets:[] };
+    saveDB();
+  }
+}
+
+function renderMachineTabs() {
+  const box = document.getElementById('machineTabs');
+  box.innerHTML = '';
+  Object.keys(machineDB).sort((a,b)=>a-b).forEach(num => {
+    const btn = document.createElement('button');
+    btn.className = 'm-tab' + (Number(num) === Number(currentMachineNum) ? ' active' : '');
+    btn.innerText = 'مشین #' + num;
+    btn.onclick = () => selectMachineTab(Number(num));
+    box.appendChild(btn);
+  });
+  const addBtn = document.createElement('button');
+  addBtn.className = 'm-tab add-btn';
+  addBtn.innerText = '+ نئی مشین ایڈ کریں';
+  addBtn.onclick = addNewMachine;
+  box.appendChild(addBtn);
+}
+
+function addNewMachine() {
+  checkPass(() => {
+    const n = parseInt(prompt('نئی مشین کا نمبر لکھیں (مثلاً 2 یا 3):'));
+    if (!n || n < 1 || n > 999) return;
+    ensureMachine(n);
+    selectMachineTab(n);
+  });
+}
+
+function selectMachineTab(num) {
+  currentMachineNum = num;
+  ensureMachine(num);
+  const m = machineDB[num];
+  document.getElementById('machineHeading').innerText = 'AAS PET ' + num;
+  for (let i = 0; i < 11; i++) document.getElementById('t' + i).value = m.times[i];
+  renderBadges();
+  document.getElementById('cycles').innerText = m.cycles || 0;
+  document.getElementById('bottles').innerText = m.bottles || 0;
+  renderPresets();
+  renderMachineTabs();
+}
+
+(function buildRows(){
+  let html='';
+  for(let i=0;i<11;i++){
+    let rId=relayMap[i];
+    if(rId===-1){
+      html+=`<div class="delay-row" id="row${i}"><span class="relay-name">${stepNames[i]}</span><div class="time-box"><input type="number" id="t${i}" min="0" step="10" disabled> ms</div></div>`;
+    }else{
+      html+=`<div class="relay-row" id="row${i}" onclick="openRelayModal(${rId},'${stepNames[i]}')">
+        <div class="relay-info"><span class="relay-name">${stepNames[i]}</span><span class="mode-badge badge-0" id="badge${rId}">${badgeTexts[0]}</span></div>
+        <div class="time-box" onclick="event.stopPropagation()"><input type="number" id="t${i}" min="0" step="10" disabled> ms</div>
+        <button class="manual-toggle m-off" id="mbtn${rId}" onclick="event.stopPropagation();sendCmd({cmd:'TOGGLE_RELAY',id:${rId}})" style="display:none;">OFF</button>
+      </div>`;
+    }
+  }
+  document.getElementById('relaysContainer').innerHTML=html;
+  selectMachineTab(1);
+})();
+
+function sendCmd(obj) {
+  if (window.AndroidUSB) {
+    window.AndroidUSB.sendCommand(JSON.stringify(obj));
+  }
+}
+
+function reconnectUSB() {
+  if (window.AndroidUSB) window.AndroidUSB.reconnect();
+}
+
+window.onUsbState = function(connected) {
+  isUsbConnected = connected;
+  const st = document.getElementById('usbStatus');
+  if (connected) {
+    st.innerText = '✅ USB کیبل کنیکٹ ہے (0ms لائیو)';
+    st.style.color = '#15803d';
+    sendCmd({cmd:'GET_DATA'});
+  } else {
+    st.innerText = '⚠️ کیبل کنیکٹ نہیں (Type-C لگائیں)';
+    st.style.color = '#dc2626';
+  }
+};
+
+window.onEspMessage = function(raw) {
+  try {
+    const d = JSON.parse(raw);
+    if (d.machine_num) {
+      if (currentMachineNum !== d.machine_num) {
+        currentMachineNum = d.machine_num;
+        ensureMachine(currentMachineNum);
+        renderMachineTabs();
+      }
+      document.getElementById('machineHeading').innerText = 'AAS PET ' + d.machine_num;
+    }
+    const m = machineDB[currentMachineNum];
+    if (d.type === 'data') {
+      if (d.pass) adminPass = d.pass;
+      if (d.times) { m.times = d.times; for (let i=0;i<11;i++) document.getElementById('t'+i).value = d.times[i]; }
+      if (d.modes) { m.modes = d.modes; renderBadges(); }
+      if (d.presets) { m.presets = d.presets; renderPresets(); }
+      saveDB();
+    }
+    if (d.cycles !== undefined) { m.cycles = d.cycles; document.getElementById('cycles').innerText = d.cycles; }
+    if (d.bottles !== undefined) { m.bottles = d.bottles; document.getElementById('bottles').innerText = d.bottles; }
+    saveDB();
+    updateLiveStatus(d);
+  } catch(e) {}
+};
+
+function updateLiveStatus(d) {
+  isManual = d.manual;
+  document.getElementById('btnAuto').className = 'mode-btn' + (!isManual?' active-auto':'');
+  document.getElementById('btnManual').className = 'mode-btn' + (isManual?' active-manual':'');
+  for(let r=0;r<11;r++) document.getElementById('row'+r).classList.remove('active');
+  for(let i=0;i<6;i++){
+    const mb = document.getElementById('mbtn'+i);
+    mb.style.display = isManual ? 'inline-block' : 'none';
+    if(d.mStates && d.mStates[i]){
+      mb.innerText='ON'; mb.className='manual-toggle m-on';
+      if(isManual) document.getElementById('row'+relayRowMap[i]).classList.add('active');
+    }else{
+      mb.innerText='OFF'; mb.className='manual-toggle m-off';
+    }
+  }
+  const sb = document.getElementById('machineStatus');
+  sb.classList.remove('status-emergency');
+  if(d.emergency){
+    sb.innerText = '⚠️ ایمرجنسی اسٹاپ فعال ہے! مشین روک دی گئی ہے';
+    sb.classList.add('status-emergency');
+  }else if(isManual){
+    sb.innerText = 'مینول موڈ آن ہے (ہر ریلے الگ کنٹرول کریں)';
+    sb.style.color = '#ef6c00';
+  }else if(d.running && d.step>=0 && d.step<11){
+    document.getElementById('row'+d.step).classList.add('active');
+    sb.innerText = 'آٹو مشین چل رہی ہے - مرحلہ: ' + (d.step+1);
+    sb.style.color = '#008f4c';
+  }else{
+    sb.innerText = 'اسٹیٹس: آٹو موڈ تیار ہے (پش بٹن دبائیں)';
+    sb.style.color = '#2e7d32';
+  }
+}
+
+function checkPass(cb) {
+  const p = prompt('براہ کرم ایڈمن پاسورڈ درج کریں:');
+  if (p === adminPass) cb();
+  else if (p !== null) alert('❌ غلط پاسورڈ!');
+}
+
+function openRelayModal(rId, title) {
+  checkPass(() => {
+    selectedRelayId = rId;
+    document.getElementById('modalTitle').innerText = title;
+    const modes = machineDB[currentMachineNum].modes;
+    for(let m=0;m<3;m++) document.getElementById('opt'+m).className='opt-btn'+(modes[rId]===m?' selected':'');
+    document.getElementById('relayModal').style.display='flex';
+  });
+}
+function closeRelayModal() { document.getElementById('relayModal').style.display='none'; }
+function selectRelayMode(m) {
+  machineDB[currentMachineNum].modes[selectedRelayId] = m;
+  saveDB(); renderBadges();
+  sendCmd({cmd:'SET_RELAY_MODE', id:selectedRelayId, mode:m});
+  closeRelayModal();
+}
+function renderBadges() {
+  const modes = machineDB[currentMachineNum].modes;
+  for(let i=0;i<6;i++){
+    const b=document.getElementById('badge'+i);
+    b.innerText=badgeTexts[modes[i]];
+    b.className='mode-badge badge-'+modes[i];
+  }
+}
+function unlockSettings() {
+  checkPass(() => {
+    for(let i=0;i<11;i++) document.getElementById('t'+i).disabled=false;
+    document.getElementById('btnUnlockTimes').style.display='none';
+    document.getElementById('btnApplyTimes').style.display='block';
+  });
+}
+function applyTimes() {
+  let t=[];
+  for(let i=0;i<11;i++) t.push(parseInt(document.getElementById('t'+i).value)||0);
+  machineDB[currentMachineNum].times = t;
+  saveDB();
+  sendCmd({cmd:'SET_TIMES', times:t, modes:machineDB[currentMachineNum].modes});
+  for(let i=0;i<11;i++) document.getElementById('t'+i).disabled=true;
+  document.getElementById('btnUnlockTimes').style.display='block';
+  document.getElementById('btnApplyTimes').style.display='none';
+  alert('✅ مشین #' + currentMachineNum + ' کا نیا ٹائم محفوظ ہو گیا!');
+}
+function savePreset() {
+  const n = document.getElementById('presetName').value.trim();
+  if(!n) return alert('پہلے نام لکھیں!');
+  let t=[];
+  for(let i=0;i<11;i++) t.push(parseInt(document.getElementById('t'+i).value)||0);
+  const m = machineDB[currentMachineNum];
+  m.presets.push({name:n, times:t, modes:m.modes.slice()});
+  saveDB(); renderPresets();
+  sendCmd({cmd:'SAVE_PRESETS', presets:m.presets});
+  document.getElementById('presetName').value='';
+}
+function loadPreset(idx) {
+  const m = machineDB[currentMachineNum];
+  const s = m.presets[idx];
+  m.times = s.times.slice();
+  if(s.modes) m.modes = s.modes.slice();
+  saveDB();
+  for(let i=0;i<11;i++) document.getElementById('t'+i).value=m.times[i];
+  renderBadges();
+  sendCmd({cmd:'SET_TIMES', times:m.times, modes:m.modes});
+  alert('✅ سیٹنگ "'+s.name+'" لوڈ ہو گئی!');
+}
+function deletePreset(ev, idx) {
+  ev.stopPropagation();
+  checkPass(() => {
+    const m = machineDB[currentMachineNum];
+    m.presets.splice(idx,1);
+    saveDB(); renderPresets();
+    sendCmd({cmd:'SAVE_PRESETS', presets:m.presets});
+  });
+}
+function renderPresets() {
+  const l = document.getElementById('presetList'); l.innerHTML='';
+  const list = machineDB[currentMachineNum].presets || [];
+  list.forEach((pr,idx)=>{
+    const it=document.createElement('div'); it.className='preset-item';
+    it.onclick=()=>loadPreset(idx);
+    it.innerHTML=`<span class="preset-title">▶ ${pr.name} (${pr.times.join('/')})</span><button class="del-btn" onclick="deletePreset(event,${idx})">حذف</button>`;
+    l.appendChild(it);
+  });
+}
+function openAdminPanel() {
+  if (adminUnlocked) {
+    const b = document.getElementById('adminBox');
+    b.style.display = (b.style.display==='block') ? 'none' : 'block';
+    renderAllMachinesSummary();
+    return;
+  }
+  checkPass(() => {
+    adminUnlocked = true;
+    document.getElementById('adminBox').style.display = 'block';
+    renderAllMachinesSummary();
+  });
+}
+function changeBoardMachineNum() {
+  const n = parseInt(document.getElementById('newMachineNum').value);
+  if (!n || n < 1 || n > 999) return alert('درست نمبر لکھیں (1 سے 999)');
+  ensureMachine(n);
+  sendCmd({cmd:'SET_MACHINE_NUM', num:n});
+  selectMachineTab(n);
+  alert('✅ اس بورڈ کا نمبر تبدیل ہو کر مشین #' + n + ' ہو گیا!');
+}
+function changeBoardPass() {
+  const p = document.getElementById('newAdminPass').value.trim();
+  if (p.length < 4) return alert('پاسورڈ کم از کم 4 ہندسوں کا رکھیں!');
+  adminPass = p;
+  sendCmd({cmd:'SET_PASS', pass:p});
+  alert('✅ نیا پاسورڈ سیو ہو گیا!');
+}
+function syncSavedToBoard() {
+  const m = machineDB[currentMachineNum];
+  sendCmd({cmd:'SET_TIMES', times:m.times, modes:m.modes});
+  sendCmd({cmd:'SAVE_PRESETS', presets:m.presets});
+  alert('📤 مشین #' + currentMachineNum + ' کی تمام سیٹنگز بورڈ پر اپلوڈ کر دی گئیں!');
+}
+function resetCounters() {
+  if(confirm('کیا آپ واقعی مشین #' + currentMachineNum + ' کا کاؤنٹر زیرو کرنا چاہتے ہیں؟')) {
+    machineDB[currentMachineNum].cycles = 0;
+    machineDB[currentMachineNum].bottles = 0;
+    saveDB();
+    sendCmd({cmd:'RESET_COUNTERS'});
+  }
+}
+function renderAllMachinesSummary() {
+  const box = document.getElementById('allMachinesSummary');
+  let html = '<strong>📊 تمام مشینوں کا الگ الگ ریکارڈ:</strong><br>';
+  Object.keys(machineDB).sort((a,b)=>a-b).forEach(num => {
+    const m = machineDB[num];
+    html += `• <b>AAS PET ${num}</b>: سرکل = ${m.cycles||0} | بوتلیں = ${m.bottles||0}<br>`;
+  });
+  box.innerHTML = html;
+}
+</script>
+</body>
+</html>
