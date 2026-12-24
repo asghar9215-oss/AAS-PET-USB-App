@@ -1,0 +1,378 @@
+// ==========================================================
+// AAS PET BOTTLE MULTI-MACHINE SYSTEM - USB TYPE-C EDITION
+// 220V AC EMI-SHIELDED + LIMIT SWITCH + ARDUINODROID FIX
+// ==========================================================
+#define DEFAULT_MACHINE_NUMBER 1
+
+#include <Arduino.h>
+#include <Preferences.h>
+#include <ArduinoJson.h>
+
+// Fix for ArduinoDroid sdkEsp32s3 missing HardwareSerial symbols
+extern "C" void __s3_dummy_void(void) {}
+extern "C" int  __s3_dummy_int(void) { return -1; }
+__asm__(
+  ".weak _ZN14HardwareSerial7setPinsEaaaa\n"
+  ".set _ZN14HardwareSerial7setPinsEaaaa, __s3_dummy_void\n"
+  ".weak _ZN14HardwareSerial4readEv\n"
+  ".set _ZN14HardwareSerial4readEv, __s3_dummy_int\n"
+);
+
+int machineNumber = DEFAULT_MACHINE_NUMBER;
+
+#define START_BTN_PIN 4
+#define EMERGENCY_BTN_PIN 18
+#define LIMIT_CLOSE_PIN 19
+#define LIMIT_OPEN_PIN 20
+
+const int relayPins[6] = {5, 6, 7, 15, 16, 17};
+
+#define RELAY_ON LOW
+#define RELAY_OFF HIGH
+
+Preferences preferences;
+
+unsigned long stepTimes[11] = {1000, 300, 500, 300, 500, 400, 1000, 200, 1000, 200, 1000};
+int relayModes[6] = {0, 1, 1, 0, 0, 0};
+bool manualRelayState[6] = {false, false, false, false, false, false};
+
+unsigned long totalCycles = 0;
+unsigned long totalBottles = 0;
+String savedPresetsJson = "[]";
+String adminPassword = "1234";
+
+bool isManualMode = false;
+bool isRunning = false;
+bool emergencyTriggered = false;
+int currentStep = -1;
+unsigned long stepStartTime = 0;
+
+unsigned long startLowSince = 0;
+bool startActionHandled = false;
+unsigned long estopLowSince = 0;
+const unsigned long EMI_FILTER_MS = 120;
+
+unsigned long lastStatusSendTime = 0;
+String serialBuffer = "";
+
+void allRelaysOff() {
+  for (int i = 0; i < 6; i++) {
+    digitalWrite(relayPins[i], RELAY_OFF);
+    manualRelayState[i] = false;
+  }
+}
+
+void triggerEmergencyStop() {
+  isRunning = false;
+  currentStep = -1;
+  emergencyTriggered = true;
+  allRelaysOff();
+}
+
+void loadSettings() {
+  preferences.begin("pet-machine", false);
+  machineNumber = preferences.getInt("m_num", DEFAULT_MACHINE_NUMBER);
+  for (int i = 0; i < 11; i++) {
+    String key = "s11_" + String(i);
+    unsigned long defVal = (i % 2 == 1) ? 300 : 1000;
+    stepTimes[i] = preferences.getULong(key.c_str(), defVal);
+  }
+  int defModes[6] = {0, 1, 1, 0, 0, 0};
+  for (int i = 0; i < 6; i++) {
+    String mKey = "rmode_" + String(i);
+    relayModes[i] = preferences.getInt(mKey.c_str(), defModes[i]);
+  }
+  totalCycles = preferences.getULong("cycles", 0);
+  totalBottles = preferences.getULong("bottles", 0);
+  savedPresetsJson = preferences.getString("presets11", "[]");
+  adminPassword = preferences.getString("adminPass", "1234");
+  preferences.end();
+}
+
+void saveMachineNumber() {
+  preferences.begin("pet-machine", false);
+  preferences.putInt("m_num", machineNumber);
+  preferences.end();
+}
+
+void saveCurrentTimes() {
+  preferences.begin("pet-machine", false);
+  for (int i = 0; i < 11; i++) {
+    String key = "s11_" + String(i);
+    preferences.putULong(key.c_str(), stepTimes[i]);
+  }
+  preferences.end();
+}
+
+void saveRelayModes() {
+  preferences.begin("pet-machine", false);
+  for (int i = 0; i < 6; i++) {
+    String mKey = "rmode_" + String(i);
+    preferences.putInt(mKey.c_str(), relayModes[i]);
+  }
+  preferences.end();
+}
+
+void saveCounters() {
+  preferences.begin("pet-machine", false);
+  preferences.putULong("cycles", totalCycles);
+  preferences.putULong("bottles", totalBottles);
+  preferences.end();
+}
+
+void savePresets() {
+  preferences.begin("pet-machine", false);
+  preferences.putString("presets11", savedPresetsJson);
+  preferences.end();
+}
+
+void savePassword() {
+  preferences.begin("pet-machine", false);
+  preferences.putString("adminPass", adminPassword);
+  preferences.end();
+}
+
+void startAutoStep(int step) {
+  currentStep = step;
+  stepStartTime = millis();
+  if (step % 2 == 0) {
+    int rIdx = step / 2;
+    if (relayModes[rIdx] == 2) {
+      digitalWrite(relayPins[rIdx], RELAY_OFF);
+    } else {
+      if (step == 0 && digitalRead(LIMIT_CLOSE_PIN) == LOW) {
+        digitalWrite(relayPins[rIdx], RELAY_OFF);
+      } else if (step == 10 && digitalRead(LIMIT_OPEN_PIN) == LOW) {
+        digitalWrite(relayPins[rIdx], RELAY_OFF);
+      } else {
+        digitalWrite(relayPins[rIdx], RELAY_ON);
+      }
+    }
+  }
+}
+
+void sendStatusJson() {
+  StaticJsonDocument<360> doc;
+  doc["type"] = "status";
+  doc["machine_num"] = machineNumber;
+  doc["running"] = (bool)isRunning;
+  doc["step"] = (int)currentStep;
+  doc["cycles"] = totalCycles;
+  doc["bottles"] = totalBottles;
+  doc["manual"] = (bool)isManualMode;
+  doc["emergency"] = (bool)emergencyTriggered;
+  JsonArray mArr = doc.createNestedArray("mStates");
+  for (int i = 0; i < 6; i++) mArr.add((bool)manualRelayState[i]);
+
+  serializeJson(doc, Serial);
+  Serial.println();
+}
+
+void sendFullDataJson() {
+  DynamicJsonDocument doc(2560);
+  doc["type"] = "data";
+  doc["machine_num"] = machineNumber;
+  doc["machine"] = "AAS PET " + String(machineNumber);
+  JsonArray timesArr = doc.createNestedArray("times");
+  for (int i = 0; i < 11; i++) timesArr.add(stepTimes[i]);
+  JsonArray modesArr = doc.createNestedArray("modes");
+  for (int i = 0; i < 6; i++) modesArr.add(relayModes[i]);
+  doc["cycles"] = totalCycles;
+  doc["bottles"] = totalBottles;
+  doc["manual"] = (bool)isManualMode;
+  doc["pass"] = adminPassword;
+
+  DynamicJsonDocument presetsDoc(1536);
+  deserializeJson(presetsDoc, savedPresetsJson);
+  doc["presets"] = presetsDoc.as<JsonArray>();
+
+  serializeJson(doc, Serial);
+  Serial.println();
+}
+
+void processCommand(String cmdLine) {
+  cmdLine.trim();
+  if (cmdLine.length() == 0) return;
+
+  DynamicJsonDocument doc(2048);
+  DeserializationError err = deserializeJson(doc, cmdLine);
+  if (err) return;
+
+  String cmd = doc["cmd"] | "";
+
+  if (cmd == "ESTOP") {
+    triggerEmergencyStop();
+    sendStatusJson();
+  } 
+  else if (cmd == "GET_DATA") {
+    sendFullDataJson();
+  } 
+  else if (cmd == "SET_MACHINE_NUM") {
+    int num = doc["num"] | 0;
+    if (num >= 1 && num <= 999) {
+      machineNumber = num;
+      saveMachineNumber();
+      sendFullDataJson();
+    }
+  }
+  else if (cmd == "SET_PASS") {
+    String newPass = doc["pass"] | "";
+    if (newPass.length() >= 4) {
+      adminPassword = newPass;
+      savePassword();
+      sendFullDataJson();
+    }
+  }
+  else if (cmd == "SET_MODE") {
+    isManualMode = (doc["manual"] == 1);
+    isRunning = false;
+    emergencyTriggered = false;
+    estopLowSince = 0;
+    currentStep = -1;
+    allRelaysOff();
+    sendStatusJson();
+  } 
+  else if (cmd == "TOGGLE_RELAY") {
+    if (isManualMode && !emergencyTriggered) {
+      int id = doc["id"] | -1;
+      if (id >= 0 && id < 6) {
+        manualRelayState[id] = !manualRelayState[id];
+        digitalWrite(relayPins[id], manualRelayState[id] ? RELAY_ON : RELAY_OFF);
+        sendStatusJson();
+      }
+    }
+  } 
+  else if (cmd == "SET_RELAY_MODE") {
+    int id = doc["id"] | -1;
+    int m = doc["mode"] | -1;
+    if (id >= 0 && id < 6 && m >= 0 && m <= 2) {
+      relayModes[id] = m;
+      saveRelayModes();
+      sendFullDataJson();
+    }
+  } 
+  else if (cmd == "SET_TIMES") {
+    JsonArray arr = doc["times"];
+    for (int i = 0; i < 11; i++) stepTimes[i] = arr[i];
+    saveCurrentTimes();
+    if (doc.containsKey("modes")) {
+      JsonArray mArr = doc["modes"];
+      for (int i = 0; i < 6; i++) relayModes[i] = mArr[i];
+      saveRelayModes();
+    }
+    sendFullDataJson();
+  } 
+  else if (cmd == "SAVE_PRESETS") {
+    savedPresetsJson = "";
+    serializeJson(doc["presets"], savedPresetsJson);
+    savePresets();
+    sendFullDataJson();
+  } 
+  else if (cmd == "RESET_COUNTERS") {
+    totalCycles = 0;
+    totalBottles = 0;
+    saveCounters();
+    sendStatusJson();
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  Serial.setTimeout(10);
+
+  pinMode(START_BTN_PIN, INPUT_PULLUP);
+  pinMode(EMERGENCY_BTN_PIN, INPUT_PULLUP);
+  pinMode(LIMIT_CLOSE_PIN, INPUT_PULLUP);
+  pinMode(LIMIT_OPEN_PIN, INPUT_PULLUP);
+
+  for (int i = 0; i < 6; i++) {
+    pinMode(relayPins[i], OUTPUT);
+    digitalWrite(relayPins[i], RELAY_OFF);
+  }
+
+  loadSettings();
+}
+
+void loop() {
+  if (digitalRead(EMERGENCY_BTN_PIN) == LOW) {
+    if (estopLowSince == 0) {
+      estopLowSince = millis();
+    } else if ((millis() - estopLowSince >= EMI_FILTER_MS) && !emergencyTriggered) {
+      triggerEmergencyStop();
+      sendStatusJson();
+    }
+  } else {
+    estopLowSince = 0;
+  }
+
+  if (!isManualMode && !emergencyTriggered) {
+    if (digitalRead(START_BTN_PIN) == LOW) {
+      if (startLowSince == 0) {
+        startLowSince = millis();
+      } else if (!startActionHandled && (millis() - startLowSince >= EMI_FILTER_MS)) {
+        startActionHandled = true;
+        if (!isRunning) {
+          isRunning = true;
+          allRelaysOff();
+          startAutoStep(0);
+          sendStatusJson();
+        }
+      }
+    } else {
+      startLowSince = 0;
+      startActionHandled = false;
+    }
+
+    if (isRunning) {
+      bool stepFinished = false;
+
+      if (currentStep == 0 && digitalRead(LIMIT_CLOSE_PIN) == LOW && (millis() - stepStartTime) > 40) {
+        stepFinished = true;
+      }
+      else if (currentStep == 10 && digitalRead(LIMIT_OPEN_PIN) == LOW && (millis() - stepStartTime) > 40) {
+        stepFinished = true;
+      }
+      else if (millis() - stepStartTime >= stepTimes[currentStep]) {
+        stepFinished = true;
+      }
+
+      if (stepFinished) {
+        if (currentStep % 2 == 0) {
+          int rIdx = currentStep / 2;
+          if (relayModes[rIdx] == 0) {
+            digitalWrite(relayPins[rIdx], RELAY_OFF);
+          }
+        }
+
+        if (currentStep < 10) {
+          startAutoStep(currentStep + 1);
+          sendStatusJson();
+        } else {
+          isRunning = false;
+          currentStep = -1;
+          allRelaysOff();
+          totalCycles += 1;
+          totalBottles += 2;
+          saveCounters();
+          sendStatusJson();
+        }
+      }
+    }
+  }
+
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\n') {
+      processCommand(serialBuffer);
+      serialBuffer = "";
+    } else if (c != '\r') {
+      serialBuffer += c;
+      if (serialBuffer.length() > 3000) serialBuffer = "";
+    }
+  }
+
+  if (millis() - lastStatusSendTime >= 150) {
+    lastStatusSendTime = millis();
+    sendStatusJson();
+  }
+}
